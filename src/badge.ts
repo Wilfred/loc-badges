@@ -1,6 +1,6 @@
-const { makeBadge } = require("badge-maker");
+import { makeBadge } from "badge-maker";
 
-function formatCount(count) {
+export function formatCount(count: number): string {
   return new Intl.NumberFormat("en", {
     notation: "compact",
     maximumSignificantDigits: 3,
@@ -9,7 +9,7 @@ function formatCount(count) {
     .replace("K", "k");
 }
 
-function countBadge(language, lines) {
+export function countBadge(language: string, lines: number): string {
   return makeBadge({
     label: language,
     message: `${formatCount(lines)} LOC`,
@@ -18,8 +18,6 @@ function countBadge(language, lines) {
 }
 
 /** A badge for a repo that has no count to show. */
-function statusBadge(status) {
+export function statusBadge(status: string): string {
   return makeBadge({ label: "LOC", message: status, color: "lightgrey" });
 }
-
-module.exports = { countBadge, formatCount, statusBadge };

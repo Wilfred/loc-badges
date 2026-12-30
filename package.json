@@ -12,16 +12,27 @@
   },
   "license": "MIT",
   "author": "Wilfred Hughes",
-  "type": "commonjs",
-  "main": "index.js",
+  "type": "module",
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.18"
   },
   "scripts": {
-    "start": "node index.js",
-    "test": "node --test test.js"
+    "start": "node src/server.ts",
+    "test": "node --test",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "badge-maker": "^6.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0"
   }
 }

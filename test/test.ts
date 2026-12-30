@@ -1,15 +1,15 @@
-const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
-const fs = require("node:fs");
-const { tmpdir } = require("node:os");
-const path = require("node:path");
-const test = require("node:test");
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test, { type TestContext } from "node:test";
 
-const { formatCount } = require("./badge");
-const { countLines } = require("./count");
-const { Store } = require("./store");
+import { formatCount } from "../src/badge.ts";
+import { countLines } from "../src/count.ts";
+import { Store } from "../src/store.ts";
 
-function repoWith(t, files) {
+function repoWith(t: TestContext, files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(tmpdir(), "loc-badges-test-"));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   for (const [name, content] of Object.entries(files)) {
@@ -59,11 +59,11 @@ test("only recounts repos with new commits", async () => {
 
   github.measure = async () => ({ language: "Rust", lines: 20 });
   await store.updateAll();
-  assert.equal(store.get("a/b").lines, 10);
+  assert.equal(store.get("a/b")?.lines, 10);
 
   github.headCommit = async () => "commit2";
   await store.updateAll();
-  assert.equal(store.get("a/b").lines, 20);
+  assert.equal(store.get("a/b")?.lines, 20);
 });
 
 test("keeps the previous count when an update fails", async (t) => {
@@ -79,5 +79,5 @@ test("keeps the previous count when an update fails", async (t) => {
     throw new Error("network down");
   };
   assert.equal(await store.update("a/b"), false);
-  assert.equal(store.get("a/b").lines, 10);
+  assert.equal(store.get("a/b")?.lines, 10);
 });

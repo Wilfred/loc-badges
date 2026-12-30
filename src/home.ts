@@ -1,5 +1,5 @@
 /** `repos` are the names of the repos already counted. */
-function homePage(owners, repos) {
+export function homePage(owners: string[], repos: string[]): string {
   const example = repos[0] ?? `${owners[0]}/REPO`;
   const items = repos.map(
     (repo) =>
@@ -67,5 +67,3 @@ preview.addEventListener("error", () => {
 </html>
 `;
 }
-
-module.exports = { homePage };

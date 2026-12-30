@@ -15,7 +15,7 @@ SQLite, and repositories with new commits are recounted hourly.
 
 ## Running
 
-Requires Node 22.13 or later, git and [tokei](https://github.com/XAMPPRocky/tokei).
+Requires Node 22.18 or later, git and [tokei](https://github.com/XAMPPRocky/tokei).
 
 ```sh
 npm install

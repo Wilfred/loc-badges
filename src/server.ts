@@ -1,9 +1,9 @@
-const http = require("node:http");
-const { setTimeout: sleep } = require("node:timers/promises");
+import http from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 
-const { countBadge, statusBadge } = require("./badge");
-const { homePage } = require("./home");
-const { Store } = require("./store");
+import { countBadge, statusBadge } from "./badge.ts";
+import { homePage } from "./home.ts";
+import { Store } from "./store.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);
 const OWNERS = (process.env.OWNERS ?? "Wilfred").split(",");
@@ -14,7 +14,9 @@ const MAX_WAIT_MS = 3000;
 
 const store = new Store(process.env.DATABASE ?? "loc-badges.db");
 
-async function badgeFor(repo) {
+async function badgeFor(
+  repo: string,
+): Promise<{ svg: string; cacheControl: string }> {
   let result = store.get(repo);
   let succeeded = true;
   if (!result) {
@@ -36,7 +38,7 @@ async function badgeFor(repo) {
 }
 
 const server = http.createServer(async (request, response) => {
-  const { pathname } = new URL(request.url, "http://localhost");
+  const { pathname } = new URL(request.url ?? "/", "http://localhost");
   if (pathname === "/") {
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     response.end(homePage(OWNERS, store.names()));
@@ -46,13 +48,14 @@ const server = http.createServer(async (request, response) => {
   const match = pathname
     .toLowerCase()
     .match(/^\/([a-z0-9-]+)\/(?!\.{1,2}\.svg$)([a-z0-9._-]+)\.svg$/);
-  if (!match || !OWNERS.some((owner) => owner.toLowerCase() === match[1])) {
+  const [, owner, name] = match ?? [];
+  if (!OWNERS.some((allowed) => allowed.toLowerCase() === owner)) {
     response.writeHead(404, { "Content-Type": "text/plain" });
     response.end("Not found. Badges are at /OWNER/REPO.svg\n");
     return;
   }
 
-  const { svg, cacheControl } = await badgeFor(`${match[1]}/${match[2]}`);
+  const { svg, cacheControl } = await badgeFor(`${owner}/${name}`);
   response.writeHead(200, {
     "Content-Type": "image/svg+xml; charset=utf-8",
     "Cache-Control": cacheControl,
@@ -60,7 +63,7 @@ const server = http.createServer(async (request, response) => {
   response.end(svg);
 });
 
-async function updatePeriodically() {
+async function updatePeriodically(): Promise<void> {
   for (;;) {
     await store.updateAll();
     await sleep(UPDATE_INTERVAL_MS);
@@ -68,4 +71,4 @@ async function updatePeriodically() {
 }
 
 server.listen(PORT, () => console.log(`http://localhost:${PORT}`));
-updatePeriodically();
+void updatePeriodically();

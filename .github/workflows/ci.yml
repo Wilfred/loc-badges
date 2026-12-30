@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  TOKEI_VERSION: 15.0.0
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        id: tokei
+        with:
+          path: ~/.cargo/bin/tokei
+          key: tokei-${{ runner.os }}-${{ env.TOKEI_VERSION }}
+      - if: steps.tokei.outputs.cache-hit != 'true'
+        run: cargo install tokei --version "$TOKEI_VERSION" --locked
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test

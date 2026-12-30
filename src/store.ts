@@ -1,13 +1,26 @@
-const { DatabaseSync } = require("node:sqlite");
+import { DatabaseSync } from "node:sqlite";
 
-const { headCommit, measure } = require("./count");
+import { type Count, headCommit, measure } from "./count.ts";
+
+interface GitHub {
+  headCommit(name: string): Promise<string>;
+  measure(name: string): Promise<Count>;
+}
+
+interface Repo extends Count {
+  name: string;
+  commit_hash: string;
+}
 
 /** Line counts for each repo, kept in SQLite. */
-class Store {
-  constructor(filename, github = { headCommit, measure }) {
+export class Store {
+  private readonly github: GitHub;
+  private readonly db: DatabaseSync;
+  /** Repo name to the promise of its running update. */
+  private readonly updates = new Map<string, Promise<boolean>>();
+
+  constructor(filename: string, github: GitHub = { headCommit, measure }) {
     this.github = github;
-    /** Repo name to the promise of its running update. */
-    this.updates = new Map();
     this.db = new DatabaseSync(filename);
     // language is null for repos where GitHub detects none.
     this.db.exec(`
@@ -20,15 +33,16 @@ class Store {
     `);
   }
 
-  get(name) {
-    return this.db.prepare("SELECT * FROM repos WHERE name = ?").get(name);
+  get(name: string): Repo | undefined {
+    return this.db.prepare("SELECT * FROM repos WHERE name = ?").get(name) as
+      Repo | undefined;
   }
 
-  names() {
-    return this.db
+  names(): string[] {
+    const rows = this.db
       .prepare("SELECT name FROM repos ORDER BY name")
-      .all()
-      .map((row) => row.name);
+      .all() as { name: string }[];
+    return rows.map((row) => row.name);
   }
 
   /**
@@ -36,13 +50,13 @@ class Store {
    * Resolves to false on failure, leaving any previous count in place.
    * Concurrent calls share one update.
    */
-  update(name) {
+  update(name: string): Promise<boolean> {
     let running = this.updates.get(name);
     if (!running) {
-      running = this.#count(name)
+      running = this.count(name)
         .then(
           () => true,
-          (error) => {
+          (error: Error) => {
             console.error(`${name}: ${error.message}`);
             return false;
           },
@@ -54,13 +68,13 @@ class Store {
   }
 
   /** Update every stored repo, one at a time to limit load. */
-  async updateAll() {
+  async updateAll(): Promise<void> {
     for (const name of this.names()) {
       await this.update(name);
     }
   }
 
-  async #count(name) {
+  private async count(name: string): Promise<void> {
     const commit = await this.github.headCommit(name);
     if (this.get(name)?.commit_hash === commit) {
       return;
@@ -72,5 +86,3 @@ class Store {
     console.log(`${name}: ${lines} lines of ${language}`);
   }
 }
-
-module.exports = { Store };

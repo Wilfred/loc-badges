@@ -1,8 +1,8 @@
-const { execFile } = require("node:child_process");
-const { mkdtemp, rm } = require("node:fs/promises");
-const { tmpdir } = require("node:os");
-const path = require("node:path");
-const { promisify } = require("node:util");
+import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
 
@@ -15,7 +15,7 @@ const GIT_ENV = {
 };
 
 // Languages that GitHub treats as one but tokei splits up.
-const TOKEI_NAMES = {
+const TOKEI_NAMES: Record<string, string[]> = {
   C: ["C", "C Header"],
   "C++": ["C++", "C++ Header", "C++ Module"],
   JavaScript: ["JavaScript", "JSX"],
@@ -23,7 +23,33 @@ const TOKEI_NAMES = {
   TypeScript: ["TypeScript", "TSX"],
 };
 
-async function run(command, args, { input = "", ...options } = {}) {
+/** The parts of tokei's JSON output for a file that we use. */
+interface TokeiStats {
+  code: number;
+  comments: number;
+  blanks: number;
+  blobs: Record<string, TokeiStats>;
+}
+
+type TokeiOutput = Record<
+  string,
+  { reports: { name: string; stats: TokeiStats }[] }
+>;
+
+export interface Count {
+  /** The primary language, or null if GitHub detects none. */
+  language: string | null;
+  lines: number;
+}
+
+async function run(
+  command: string,
+  args: string[],
+  {
+    input = "",
+    ...options
+  }: { input?: string; cwd?: string; timeout?: number } = {},
+): Promise<string> {
   const promise = execFileAsync(command, args, {
     env: GIT_ENV,
     maxBuffer: 256 * 1024 * 1024,
@@ -31,24 +57,28 @@ async function run(command, args, { input = "", ...options } = {}) {
     ...options,
   });
   // A process that exits early closes its stdin; its exit code reports why.
-  promise.child.stdin.on("error", () => {});
-  promise.child.stdin.end(input);
+  promise.child.stdin?.on("error", () => {});
+  promise.child.stdin?.end(input);
   return (await promise).stdout;
 }
 
-function repoUrl(repo) {
+function repoUrl(repo: string): string {
   return `https://github.com/${repo}.git`;
 }
 
-async function headCommit(repo) {
+export async function headCommit(repo: string): Promise<string> {
   const output = await run("git", ["ls-remote", repoUrl(repo), "HEAD"], {
     timeout: 20_000,
   });
-  return output.split("\t")[0];
+  const [commit] = output.split("\t");
+  if (!commit) {
+    throw new Error("No commits");
+  }
+  return commit;
 }
 
-async function primaryLanguage(repo) {
-  const headers = { "User-Agent": "loc-badges" };
+async function primaryLanguage(repo: string): Promise<string | null> {
+  const headers: Record<string, string> = { "User-Agent": "loc-badges" };
   if (process.env.GITHUB_TOKEN) {
     headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   }
@@ -59,11 +89,12 @@ async function primaryLanguage(repo) {
   if (!response.ok) {
     throw new Error(`GitHub API returned ${response.status} for ${repo}`);
   }
-  return (await response.json()).language;
+  const { language } = (await response.json()) as { language: string | null };
+  return language;
 }
 
 /** Files that .gitattributes excludes from GitHub's language statistics. */
-async function excludedFiles(dir) {
+async function excludedFiles(dir: string): Promise<Set<string>> {
   const files = await run("git", ["ls-files", "-z"], { cwd: dir });
   const output = await run(
     "git",
@@ -71,11 +102,12 @@ async function excludedFiles(dir) {
     { cwd: dir, input: files },
   );
 
-  const excluded = new Set();
+  const excluded = new Set<string>();
   const fields = output.split("\0");
   for (let i = 0; i + 2 < fields.length; i += 3) {
-    if (fields[i + 2] === "set" || fields[i + 2] === "true") {
-      excluded.add(fields[i]);
+    const [file, , value] = fields.slice(i, i + 3);
+    if (file && (value === "set" || value === "true")) {
+      excluded.add(file);
     }
   }
   return excluded;
@@ -85,14 +117,17 @@ async function excludedFiles(dir) {
  * All the lines in a file, including comments and blank lines. Tokei reports
  * embedded languages separately, such as Markdown in Rust doc comments.
  */
-function totalLines({ code, comments, blanks, blobs }) {
+function totalLines({ code, comments, blanks, blobs }: TokeiStats): number {
   return Object.values(blobs)
     .map(totalLines)
     .reduce((total, lines) => total + lines, code + comments + blanks);
 }
 
 /** Lines in `language` files, including comments and blank lines. */
-async function countLines(dir, language) {
+export async function countLines(
+  dir: string,
+  language: string,
+): Promise<number> {
   const excluded = await excludedFiles(dir);
   const output = await run("tokei", ["--files", "--output", "json", "."], {
     cwd: dir,
@@ -101,7 +136,7 @@ async function countLines(dir, language) {
   const names = (TOKEI_NAMES[language] ?? [language]).map((name) =>
     name.toLowerCase(),
   );
-  const reports = Object.entries(JSON.parse(output))
+  const reports = Object.entries(JSON.parse(output) as TokeiOutput)
     .filter(([name]) => names.includes(name.toLowerCase()))
     .flatMap(([, stats]) => stats.reports);
   if (reports.length === 0) {
@@ -113,8 +148,8 @@ async function countLines(dir, language) {
     .reduce((total, report) => total + totalLines(report.stats), 0);
 }
 
-/** Clone `repo` and measure it. `language` is null if GitHub detects none. */
-async function measure(repo) {
+/** Clone `repo` and measure it. */
+export async function measure(repo: string): Promise<Count> {
   const language = await primaryLanguage(repo);
   if (!language) {
     return { language: null, lines: 0 };
@@ -128,5 +163,3 @@ async function measure(repo) {
     await rm(dir, { recursive: true, force: true });
   }
 }
-
-module.exports = { countLines, headCommit, measure };
