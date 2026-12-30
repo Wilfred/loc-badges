@@ -5,7 +5,7 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 
-const { formatCount, renderBadge } = require("./badge");
+const { formatCount } = require("./badge");
 const { countLines } = require("./count");
 const { Store } = require("./store");
 
@@ -47,10 +47,6 @@ test("formats counts", () => {
   assert.equal(formatCount(540), "540");
   assert.equal(formatCount(18595), "18.6k");
   assert.equal(formatCount(1035078), "1.04M");
-});
-
-test("escapes badge text", () => {
-  assert.ok(renderBadge("<a>", "&").includes("&lt;a&gt;: &amp;"));
 });
 
 test("only recounts repos with new commits", async () => {

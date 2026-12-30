@@ -7,7 +7,7 @@ A simple web service for badges showing LOC metrics.
 ```
 
 The badge shows the repository's primary language, as detected by GitHub, and
-its lines of code, including comments and blank lines. Files marked
+its lines of code (LOC), including comments and blank lines. Files marked
 `linguist-vendored` or `linguist-generated` in `.gitattributes` are not counted.
 
 A repository is counted when its badge is first requested. Counts are stored in
@@ -18,6 +18,7 @@ SQLite, and repositories with new commits are recounted hourly.
 Requires Node 22.13 or later, git and [tokei](https://github.com/XAMPPRocky/tokei).
 
 ```sh
+npm install
 npm start
 ```
 

@@ -20,5 +20,8 @@
   "scripts": {
     "start": "node index.js",
     "test": "node --test test.js"
+  },
+  "dependencies": {
+    "badge-maker": "^6.0.0"
   }
 }

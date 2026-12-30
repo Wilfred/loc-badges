@@ -24,6 +24,13 @@ class Store {
     return this.db.prepare("SELECT * FROM repos WHERE name = ?").get(name);
   }
 
+  names() {
+    return this.db
+      .prepare("SELECT name FROM repos ORDER BY name")
+      .all()
+      .map((row) => row.name);
+  }
+
   /**
    * Count `name` if it has new commits, adding it if it's not yet stored.
    * Resolves to false on failure, leaving any previous count in place.
@@ -48,7 +55,7 @@ class Store {
 
   /** Update every stored repo, one at a time to limit load. */
   async updateAll() {
-    for (const { name } of this.db.prepare("SELECT name FROM repos").all()) {
+    for (const name of this.names()) {
       await this.update(name);
     }
   }
