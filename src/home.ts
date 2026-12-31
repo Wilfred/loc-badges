@@ -29,7 +29,7 @@ li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items
 </head>
 <body>
 <h1>LOC Badges</h1>
-<p>Badges showing how many lines of code a GitHub repository has in its primary language.</p>
+<p>Badges showing how many lines of code a GitHub repository has in its most common language.</p>
 <form>
 <label for="repo">Repository</label>
 <div>

@@ -2,8 +2,8 @@ import Database from "better-sqlite3";
 
 import { type Count, headCommit, measure } from "./count.ts";
 
-// GitHub can take hours to detect a repo's language after a push, so a count
-// may be wrong even if there are no newer commits.
+// Recount even without new commits, so stored counts reflect changes to tokei
+// and to how we count.
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 interface GitHub {
@@ -28,7 +28,7 @@ export class Store {
   constructor(filename: string, github: GitHub = { headCommit, measure }) {
     this.github = github;
     this.db = new Database(filename);
-    // language is null for repos where GitHub detects none.
+    // language is null for repos with no lines to count.
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS repos (
         name TEXT PRIMARY KEY,

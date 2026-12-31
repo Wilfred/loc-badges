@@ -30,17 +30,30 @@ test("counts lines outside vendored and generated files", async (t) => {
     "gen.rs": "fn generated() {}\n",
     "data.json": "[\n1,\n2,\n3\n]\n",
   });
-  assert.equal(await countLines(dir, "Rust"), 5);
+  assert.deepEqual(await countLines(dir), { language: "Rust", lines: 5 });
 });
 
 test("combines languages that tokei splits up", async (t) => {
-  const dir = repoWith(t, { "a.c": "int x;\n", "a.h": "extern int x;\n" });
-  assert.equal(await countLines(dir, "C"), 2);
+  const dir = repoWith(t, {
+    "a.c": "int x;\nint y;\n",
+    "a.h": "extern int x;\nextern int y;\n",
+    "a.py": "x = 1\ny = 2\nz = 3\n",
+  });
+  assert.deepEqual(await countLines(dir), { language: "C", lines: 4 });
 });
 
-test("rejects a language that tokei doesn't find", async (t) => {
-  const dir = repoWith(t, { "a.c": "int x;\n" });
-  await assert.rejects(countLines(dir, "Rust"), /no Rust files/);
+test("ignores JSON and TOML", async (t) => {
+  const dir = repoWith(t, {
+    "a.rs": "fn main() {}\n",
+    "data.json": "[\n1,\n2,\n3\n]\n",
+    "Cargo.toml": "[package]\nname = 'a'\n",
+  });
+  assert.deepEqual(await countLines(dir), { language: "Rust", lines: 1 });
+});
+
+test("finds no language in a repo without lines", async (t) => {
+  const dir = repoWith(t, { LICENSE: "" });
+  assert.deepEqual(await countLines(dir), { language: null, lines: 0 });
 });
 
 test("formats counts", () => {
