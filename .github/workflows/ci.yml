@@ -57,15 +57,13 @@ jobs:
           trap 'docker logs smoke' EXIT
           curl --fail --silent --show-error --output /dev/null \
             --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/
-          for _ in $(seq 10); do
-            badge=$(curl --fail --silent --show-error http://localhost:3000/Wilfred/helpful.svg)
-            if grep --quiet 'LOC: Emacs Lisp' <<< "$badge"; then
-              exit 0
-            fi
-            sleep 2
-          done
+          docker exec smoke node --input-type=module --eval '
+            import { Store } from "/app/src/store.ts";
+            await new Store(process.env.DATABASE).update("wilfred/helpful");
+          '
+          badge=$(curl --fail --silent --show-error http://localhost:3000/Wilfred/helpful.svg)
           echo "$badge"
-          exit 1
+          grep --quiet 'LOC: Emacs Lisp' <<< "$badge"
       - uses: docker/login-action@v4
         if: github.event_name == 'push'
         with:

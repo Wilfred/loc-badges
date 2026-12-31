@@ -72,6 +72,10 @@ export class Store {
     return running;
   }
 
+  isUpdating(name: string): boolean {
+    return this.updates.has(name);
+  }
+
   /** Update every stored repo, one at a time to limit load. */
   async updateAll(): Promise<void> {
     for (const { name } of this.all()) {
