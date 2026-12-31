@@ -42,7 +42,7 @@ const app = express();
 app.disable("x-powered-by");
 
 app.get("/", (_request, response) => {
-  response.send(homePage(OWNERS, store.names()));
+  response.send(homePage(OWNERS, store.all()));
 });
 
 app.get("/:owner/:name.svg", async (request, response, next) => {

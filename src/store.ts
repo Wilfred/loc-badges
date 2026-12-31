@@ -2,17 +2,14 @@ import Database from "better-sqlite3";
 
 import { type Count, headCommit, measure } from "./count.ts";
 
-// Recount even without new commits, so stored counts reflect changes to tokei
-// and to how we count.
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
 interface GitHub {
   headCommit(name: string): Promise<string>;
   measure(name: string): Promise<Count>;
 }
 
-interface Repo extends Count {
+export interface Repo extends Count {
   name: string;
+  /** The commit that was counted. */
   commit_hash: string;
   /** Milliseconds since the epoch. */
   counted_at: number;
@@ -45,16 +42,14 @@ export class Store {
       Repo | undefined;
   }
 
-  names(): string[] {
-    const rows = this.db
-      .prepare("SELECT name FROM repos ORDER BY name")
-      .all() as { name: string }[];
-    return rows.map((row) => row.name);
+  /** Every stored repo, sorted by name. */
+  all(): Repo[] {
+    return this.db.prepare("SELECT * FROM repos ORDER BY name").all() as Repo[];
   }
 
   /**
-   * Count `name` if it has new commits or an old count, adding it if it's not
-   * yet stored.
+   * Count `name` if its HEAD commit has changed, adding it if it's not yet
+   * stored.
    * Resolves to false on failure, leaving any previous count in place.
    * Concurrent calls share one update.
    */
@@ -79,18 +74,14 @@ export class Store {
 
   /** Update every stored repo, one at a time to limit load. */
   async updateAll(): Promise<void> {
-    for (const name of this.names()) {
+    for (const { name } of this.all()) {
       await this.update(name);
     }
   }
 
   private async count(name: string): Promise<void> {
     const commit = await this.github.headCommit(name);
-    const previous = this.get(name);
-    if (
-      previous?.commit_hash === commit &&
-      Date.now() - previous.counted_at < MAX_AGE_MS
-    ) {
+    if (this.get(name)?.commit_hash === commit) {
       return;
     }
     const { language, lines } = await this.github.measure(name);
