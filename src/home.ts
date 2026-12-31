@@ -1,6 +1,6 @@
 /** `repos` are the names of the repos already counted. */
 export function homePage(owners: string[], repos: string[]): string {
-  const example = repos[0] ?? `${owners[0]}/REPO`;
+  const example = repos[0] ?? `${owners[0] ?? "OWNER"}/REPO`;
   const items = repos.map(
     (repo) =>
       `<li><a href="https://github.com/${repo}">${repo}</a> <img src="/${repo}.svg" alt="" height="20"></li>`,
