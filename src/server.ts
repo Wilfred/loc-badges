@@ -1,5 +1,6 @@
-import http from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
+
+import express from "express";
 
 import { countBadge, statusBadge } from "./badge.ts";
 import { homePage } from "./home.ts";
@@ -37,30 +38,33 @@ async function badgeFor(
   return { svg, cacheControl: "no-cache" };
 }
 
-const server = http.createServer(async (request, response) => {
-  const { pathname } = new URL(request.url ?? "/", "http://localhost");
-  if (pathname === "/") {
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    response.end(homePage(OWNERS, store.names()));
-    return;
-  }
+const app = express();
+app.disable("x-powered-by");
 
-  const match = pathname
-    .toLowerCase()
-    .match(/^\/([a-z0-9-]+)\/(?!\.{1,2}\.svg$)([a-z0-9._-]+)\.svg$/);
-  const [, owner, name] = match ?? [];
-  if (!OWNERS.some((allowed) => allowed.toLowerCase() === owner)) {
-    response.writeHead(404, { "Content-Type": "text/plain" });
-    response.end("Not found. Badges are at /OWNER/REPO.svg\n");
+app.get("/", (_request, response) => {
+  response.send(homePage(OWNERS, store.names()));
+});
+
+app.get("/:owner/:name.svg", async (request, response, next) => {
+  const owner = request.params.owner.toLowerCase();
+  const name = request.params.name.toLowerCase();
+  if (
+    !OWNERS.some((allowed) => allowed.toLowerCase() === owner) ||
+    !/^(?!\.{1,2}$)[a-z0-9._-]+$/.test(name)
+  ) {
+    next();
     return;
   }
 
   const { svg, cacheControl } = await badgeFor(`${owner}/${name}`);
-  response.writeHead(200, {
-    "Content-Type": "image/svg+xml; charset=utf-8",
-    "Cache-Control": cacheControl,
-  });
-  response.end(svg);
+  response.type("svg").set("Cache-Control", cacheControl).send(svg);
+});
+
+app.use((_request, response) => {
+  response
+    .status(404)
+    .type("text")
+    .send("Not found. Badges are at /OWNER/REPO.svg\n");
 });
 
 async function updatePeriodically(): Promise<void> {
@@ -70,5 +74,10 @@ async function updatePeriodically(): Promise<void> {
   }
 }
 
-server.listen(PORT, () => console.log(`http://localhost:${PORT}`));
+app.listen(PORT, (error) => {
+  if (error) {
+    throw error;
+  }
+  console.log(`http://localhost:${PORT}`);
+});
 void updatePeriodically();

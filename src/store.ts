@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import Database from "better-sqlite3";
 
 import { type Count, headCommit, measure } from "./count.ts";
 
@@ -21,13 +21,13 @@ interface Repo extends Count {
 /** Line counts for each repo, kept in SQLite. */
 export class Store {
   private readonly github: GitHub;
-  private readonly db: DatabaseSync;
+  private readonly db: Database.Database;
   /** Repo name to the promise of its running update. */
   private readonly updates = new Map<string, Promise<boolean>>();
 
   constructor(filename: string, github: GitHub = { headCommit, measure }) {
     this.github = github;
-    this.db = new DatabaseSync(filename);
+    this.db = new Database(filename);
     // language is null for repos where GitHub detects none.
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS repos (

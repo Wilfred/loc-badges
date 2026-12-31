@@ -1,18 +1,20 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
 
-const execFileAsync = promisify(execFile);
+import { execa } from "execa";
 
-// Ignore the host's git config, so its credentials can't expose private repos.
-const GIT_ENV = {
-  PATH: process.env.PATH,
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_TERMINAL_PROMPT: "0",
-};
+const run = execa({
+  timeout: 120_000,
+  // Ignore the host's git config, so its credentials can't expose private repos.
+  extendEnv: false,
+  env: {
+    PATH: process.env.PATH,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_TERMINAL_PROMPT: "0",
+  },
+});
 
 // Languages that GitHub treats as one but tokei splits up.
 const TOKEI_NAMES: Record<string, string[]> = {
@@ -42,35 +44,15 @@ export interface Count {
   lines: number;
 }
 
-async function run(
-  command: string,
-  args: string[],
-  {
-    input = "",
-    ...options
-  }: { input?: string; cwd?: string; timeout?: number } = {},
-): Promise<string> {
-  const promise = execFileAsync(command, args, {
-    env: GIT_ENV,
-    maxBuffer: 256 * 1024 * 1024,
-    timeout: 120_000,
-    ...options,
-  });
-  // A process that exits early closes its stdin; its exit code reports why.
-  promise.child.stdin?.on("error", () => {});
-  promise.child.stdin?.end(input);
-  return (await promise).stdout;
-}
-
 function repoUrl(repo: string): string {
   return `https://github.com/${repo}.git`;
 }
 
 export async function headCommit(repo: string): Promise<string> {
-  const output = await run("git", ["ls-remote", repoUrl(repo), "HEAD"], {
+  const { stdout } = await run("git", ["ls-remote", repoUrl(repo), "HEAD"], {
     timeout: 20_000,
   });
-  const [commit] = output.split("\t");
+  const [commit] = stdout.split("\t");
   if (!commit) {
     throw new Error("No commits");
   }
@@ -95,15 +77,15 @@ async function primaryLanguage(repo: string): Promise<string | null> {
 
 /** Files that .gitattributes excludes from GitHub's language statistics. */
 async function excludedFiles(dir: string): Promise<Set<string>> {
-  const files = await run("git", ["ls-files", "-z"], { cwd: dir });
-  const output = await run(
+  const { stdout: files } = await run("git", ["ls-files", "-z"], { cwd: dir });
+  const { stdout } = await run(
     "git",
     ["check-attr", "--stdin", "-z", "linguist-vendored", "linguist-generated"],
     { cwd: dir, input: files },
   );
 
   const excluded = new Set<string>();
-  const fields = output.split("\0");
+  const fields = stdout.split("\0");
   for (let i = 0; i + 2 < fields.length; i += 3) {
     const [file, , value] = fields.slice(i, i + 3);
     if (file && (value === "set" || value === "true")) {
@@ -129,14 +111,14 @@ export async function countLines(
   language: string,
 ): Promise<number> {
   const excluded = await excludedFiles(dir);
-  const output = await run("tokei", ["--files", "--output", "json", "."], {
+  const { stdout } = await run("tokei", ["--files", "--output", "json", "."], {
     cwd: dir,
   });
 
   const names = (TOKEI_NAMES[language] ?? [language]).map((name) =>
     name.toLowerCase(),
   );
-  const reports = Object.entries(JSON.parse(output) as TokeiOutput)
+  const reports = Object.entries(JSON.parse(stdout) as TokeiOutput)
     .filter(([name]) => names.includes(name.toLowerCase()))
     .flatMap(([, stats]) => stats.reports);
   if (reports.length === 0) {
