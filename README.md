@@ -14,8 +14,9 @@ blank lines, in its most common language, as measured by
 `linguist-vendored` or `linguist-generated` in `.gitattributes` are not counted.
 
 A repository is counted when its badge is first requested. Counts are stored in
-SQLite, and repositories with new commits are recounted hourly. Every repository is
-recounted daily, to pick up changes in how lines are counted.
+SQLite along with the commit that was measured. Repositories are checked hourly, and
+recounted if their HEAD commit has changed. The home page shows when each count was
+last updated.
 
 ## Running
 

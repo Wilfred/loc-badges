@@ -7,6 +7,7 @@ import test, { type TestContext } from "node:test";
 
 import { countBadge, formatCount } from "../src/badge.ts";
 import { countLines } from "../src/count.ts";
+import { homePage } from "../src/home.ts";
 import { Store } from "../src/store.ts";
 
 function repoWith(t: TestContext, files: Record<string, string>): string {
@@ -67,7 +68,7 @@ test("shows the count before the language", () => {
   assert.match(countBadge("Rust", 18595), /<title>19 KLOC: Rust<\/title>/);
 });
 
-test("only recounts repos with new commits or old counts", async (t) => {
+test("only recounts repos with new commits", async (t) => {
   t.mock.timers.enable({ apis: ["Date"] });
   const github = {
     headCommit: async () => "commit1",
@@ -77,17 +78,35 @@ test("only recounts repos with new commits or old counts", async (t) => {
   await store.update("a/b");
 
   github.measure = async () => ({ language: "Rust", lines: 20 });
+  t.mock.timers.tick(48 * 60 * 60 * 1000);
   await store.updateAll();
   assert.equal(store.get("a/b")?.lines, 10);
+  assert.equal(store.get("a/b")?.counted_at, 0);
 
   github.headCommit = async () => "commit2";
   await store.updateAll();
   assert.equal(store.get("a/b")?.lines, 20);
+  assert.equal(store.get("a/b")?.commit_hash, "commit2");
+  assert.equal(store.get("a/b")?.counted_at, 48 * 60 * 60 * 1000);
+});
 
-  github.measure = async () => ({ language: "C", lines: 30 });
-  t.mock.timers.tick(24 * 60 * 60 * 1000);
-  await store.updateAll();
-  assert.equal(store.get("a/b")?.language, "C");
+test("shows when each count was updated on the home page", () => {
+  const page = homePage(
+    ["a"],
+    [
+      {
+        name: "a/b",
+        commit_hash: "commit1",
+        language: "Rust",
+        lines: 10,
+        counted_at: Date.UTC(2026, 0, 2, 15, 4),
+      },
+    ],
+  );
+  assert.match(
+    page,
+    /Updated <time datetime="2026-01-02T15:04:00.000Z">2 Jan 2026, 15:04 UTC<\/time>/,
+  );
 });
 
 test("keeps the previous count when an update fails", async (t) => {

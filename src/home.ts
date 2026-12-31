@@ -1,9 +1,22 @@
-/** `repos` are the names of the repos already counted. */
-export function homePage(owners: string[], repos: string[]): string {
-  const example = repos[0] ?? `${owners[0] ?? "OWNER"}/REPO`;
+import type { Repo } from "./store.ts";
+
+const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+function updatedTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `<time datetime="${date.toISOString()}">${DATE_FORMAT.format(date)} UTC</time>`;
+}
+
+/** `repos` are the repos already counted. */
+export function homePage(owners: string[], repos: Repo[]): string {
+  const example = repos[0]?.name ?? `${owners[0] ?? "OWNER"}/REPO`;
   const items = repos.map(
-    (repo) =>
-      `<li><a href="https://github.com/${repo}">${repo}</a> <img src="/${repo}.svg" alt="" height="20"></li>`,
+    ({ name, counted_at }) =>
+      `<li><div><a href="https://github.com/${name}">${name}</a><br><small>Updated ${updatedTime(counted_at)}</small></div> <img src="/${name}.svg" alt="" height="20"></li>`,
   );
   const list = `<h2>Repositories</h2>\n<ul>\n${items.join("\n")}\n</ul>`;
 
