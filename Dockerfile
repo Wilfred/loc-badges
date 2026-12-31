@@ -9,7 +9,8 @@ COPY --from=tokei /tokei/bin/tokei /usr/local/bin/tokei
 WORKDIR /app
 ENV NODE_ENV=production DATABASE=/app/data/loc-badges.db
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+# better-sqlite3 includes a prebuilt binary, but npm tries to compile it anyway.
+RUN npm ci --omit=dev --ignore-scripts
 COPY src ./src
 RUN mkdir data && chown node:node data
 USER node
