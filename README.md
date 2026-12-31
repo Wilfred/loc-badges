@@ -3,7 +3,7 @@
 A simple web service for badges showing LOC metrics.
 
 ```markdown
-![Lines of code](https://YOUR-HOST/Wilfred/difftastic.svg)
+![Lines of code](https://loc.wilfred.me.uk/Wilfred/difftastic.svg)
 ```
 
 The badge shows the repository's primary language, as detected by GitHub, and
@@ -28,3 +28,9 @@ npm start
 | `OWNERS`       | `Wilfred`       | Comma-separated GitHub accounts to serve     |
 | `DATABASE`     | `loc-badges.db` | Path of the SQLite database                  |
 | `GITHUB_TOKEN` |                 | Optional, for a higher GitHub API rate limit |
+
+With Docker, which includes git and tokei:
+
+```sh
+docker run -p 3000:3000 -v loc-badges:/app/data ghcr.io/wilfred/loc-badges
+```
