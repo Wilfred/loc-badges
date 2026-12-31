@@ -2,6 +2,10 @@ import { DatabaseSync } from "node:sqlite";
 
 import { type Count, headCommit, measure } from "./count.ts";
 
+// GitHub can take hours to detect a repo's language after a push, so a count
+// may be wrong even if there are no newer commits.
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 interface GitHub {
   headCommit(name: string): Promise<string>;
   measure(name: string): Promise<Count>;
@@ -10,6 +14,8 @@ interface GitHub {
 interface Repo extends Count {
   name: string;
   commit_hash: string;
+  /** Milliseconds since the epoch. */
+  counted_at: number;
 }
 
 /** Line counts for each repo, kept in SQLite. */
@@ -28,7 +34,8 @@ export class Store {
         name TEXT PRIMARY KEY,
         commit_hash TEXT NOT NULL,
         language TEXT,
-        lines INTEGER NOT NULL
+        lines INTEGER NOT NULL,
+        counted_at INTEGER NOT NULL
       ) STRICT
     `);
   }
@@ -46,7 +53,8 @@ export class Store {
   }
 
   /**
-   * Count `name` if it has new commits, adding it if it's not yet stored.
+   * Count `name` if it has new commits or an old count, adding it if it's not
+   * yet stored.
    * Resolves to false on failure, leaving any previous count in place.
    * Concurrent calls share one update.
    */
@@ -76,13 +84,17 @@ export class Store {
 
   private async count(name: string): Promise<void> {
     const commit = await this.github.headCommit(name);
-    if (this.get(name)?.commit_hash === commit) {
+    const previous = this.get(name);
+    if (
+      previous?.commit_hash === commit &&
+      Date.now() - previous.counted_at < MAX_AGE_MS
+    ) {
       return;
     }
     const { language, lines } = await this.github.measure(name);
     this.db
-      .prepare("INSERT OR REPLACE INTO repos VALUES (?, ?, ?, ?)")
-      .run(name, commit, language, lines);
+      .prepare("INSERT OR REPLACE INTO repos VALUES (?, ?, ?, ?, ?)")
+      .run(name, commit, language, lines, Date.now());
     console.log(`${name}: ${lines} lines of ${language}`);
   }
 }

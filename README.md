@@ -11,7 +11,8 @@ its lines of code (LOC), including comments and blank lines. Files marked
 `linguist-vendored` or `linguist-generated` in `.gitattributes` are not counted.
 
 A repository is counted when its badge is first requested. Counts are stored in
-SQLite, and repositories with new commits are recounted hourly.
+SQLite, and repositories with new commits are recounted hourly. Every repository is
+recounted daily, because GitHub can be slow to detect a language change.
 
 ## Running
 

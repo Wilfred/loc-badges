@@ -49,7 +49,8 @@ test("formats counts", () => {
   assert.equal(formatCount(1035078), "1.04M");
 });
 
-test("only recounts repos with new commits", async () => {
+test("only recounts repos with new commits or old counts", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
   const github = {
     headCommit: async () => "commit1",
     measure: async () => ({ language: "Rust", lines: 10 }),
@@ -64,6 +65,11 @@ test("only recounts repos with new commits", async () => {
   github.headCommit = async () => "commit2";
   await store.updateAll();
   assert.equal(store.get("a/b")?.lines, 20);
+
+  github.measure = async () => ({ language: "C", lines: 30 });
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  await store.updateAll();
+  assert.equal(store.get("a/b")?.language, "C");
 });
 
 test("keeps the previous count when an update fails", async (t) => {
