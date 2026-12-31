@@ -64,8 +64,10 @@ export class Store {
       running = this.count(name)
         .then(
           () => true,
-          (error: Error) => {
-            console.error(`${name}: ${error.message}`);
+          (error: unknown) => {
+            const message =
+              error instanceof Error ? error.message : String(error);
+            console.error(`${name}: ${message}`);
             return false;
           },
         )
@@ -95,6 +97,6 @@ export class Store {
     this.db
       .prepare("INSERT OR REPLACE INTO repos VALUES (?, ?, ?, ?, ?)")
       .run(name, commit, language, lines, Date.now());
-    console.log(`${name}: ${lines} lines of ${language}`);
+    console.log(`${name}: ${lines} lines of ${language ?? "unknown language"}`);
   }
 }
