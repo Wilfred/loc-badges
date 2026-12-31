@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 
-import { formatCount } from "../src/badge.ts";
+import { countBadge, formatCount } from "../src/badge.ts";
 import { countLines } from "../src/count.ts";
 import { Store } from "../src/store.ts";
 
@@ -44,9 +44,14 @@ test("rejects a language that tokei doesn't find", async (t) => {
 });
 
 test("formats counts", () => {
-  assert.equal(formatCount(540), "540");
-  assert.equal(formatCount(18595), "18.6k");
-  assert.equal(formatCount(1035078), "1.04M");
+  assert.equal(formatCount(540), "540 LOC");
+  assert.equal(formatCount(18595), "19 KLOC");
+  assert.equal(formatCount(999600), "1 MLOC");
+  assert.equal(formatCount(1035078), "1 MLOC");
+});
+
+test("shows the count before the language", () => {
+  assert.match(countBadge("Rust", 18595), /<title>19 KLOC: Rust<\/title>/);
 });
 
 test("only recounts repos with new commits or old counts", async (t) => {
