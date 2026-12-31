@@ -2,13 +2,13 @@
   "name": "loc-badges",
   "version": "0.0.1",
   "description": "badges showing LOC metrics",
-  "homepage": "https://github.com/Wilfred/LoCaaS#readme",
+  "homepage": "https://github.com/Wilfred/loc-badges#readme",
   "bugs": {
-    "url": "https://github.com/Wilfred/LoCaaS/issues"
+    "url": "https://github.com/Wilfred/loc-badges/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Wilfred/LoCaaS.git"
+    "url": "git+https://github.com/Wilfred/loc-badges.git"
   },
   "license": "MIT",
   "author": "Wilfred Hughes",
