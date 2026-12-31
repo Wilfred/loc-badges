@@ -9,12 +9,13 @@ A simple web service for badges showing LOC metrics.
 ```
 
 The badge shows the repository's lines of code (LOC), including comments and
-blank lines, in its primary language, as detected by GitHub. Files marked
+blank lines, in its most common language, as measured by
+[tokei](https://github.com/XAMPPRocky/tokei). JSON, TOML and files marked
 `linguist-vendored` or `linguist-generated` in `.gitattributes` are not counted.
 
 A repository is counted when its badge is first requested. Counts are stored in
 SQLite, and repositories with new commits are recounted hourly. Every repository is
-recounted daily, because GitHub can be slow to detect a language change.
+recounted daily, to pick up changes in how lines are counted.
 
 ## Running
 
@@ -25,12 +26,11 @@ npm install
 npm start
 ```
 
-| Variable       | Default         | Purpose                                      |
-| -------------- | --------------- | -------------------------------------------- |
-| `PORT`         | `3000`          | Port to listen on                            |
-| `OWNERS`       | `Wilfred`       | Comma-separated GitHub accounts to serve     |
-| `DATABASE`     | `loc-badges.db` | Path of the SQLite database                  |
-| `GITHUB_TOKEN` |                 | Optional, for a higher GitHub API rate limit |
+| Variable   | Default         | Purpose                                  |
+| ---------- | --------------- | ---------------------------------------- |
+| `PORT`     | `3000`          | Port to listen on                        |
+| `OWNERS`   | `Wilfred`       | Comma-separated GitHub accounts to serve |
+| `DATABASE` | `loc-badges.db` | Path of the SQLite database              |
 
 With Docker, which includes git and tokei:
 

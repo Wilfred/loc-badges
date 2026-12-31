@@ -52,10 +52,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          docker run --detach --name smoke --publish 3000:3000 --env GITHUB_TOKEN loc-badges:smoke
+          docker run --detach --name smoke --publish 3000:3000 loc-badges:smoke
           trap 'docker logs smoke' EXIT
           curl --fail --silent --show-error --output /dev/null \
             --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/

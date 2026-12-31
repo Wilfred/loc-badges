@@ -16,14 +16,19 @@ const run = execa({
   },
 });
 
-// Languages that GitHub treats as one but tokei splits up.
-const TOKEI_NAMES: Record<string, string[]> = {
-  C: ["C", "C Header"],
-  "C++": ["C++", "C++ Header", "C++ Module"],
-  JavaScript: ["JavaScript", "JSX"],
-  Shell: ["Shell", "BASH", "Zsh"],
-  TypeScript: ["TypeScript", "TSX"],
+// Languages that tokei reports separately, but we count as part of another.
+const PARENT_LANGUAGES: Record<string, string> = {
+  "C Header": "C",
+  "C++ Header": "C++",
+  "C++ Module": "C++",
+  JSX: "JavaScript",
+  BASH: "Shell",
+  Zsh: "Shell",
+  TSX: "TypeScript",
 };
+
+// Usually data or config, and often generated, such as package-lock.json.
+const IGNORED_LANGUAGES = ["JSON", "TOML"];
 
 /** The parts of tokei's JSON output for a file that we use. */
 interface TokeiStats {
@@ -39,7 +44,7 @@ type TokeiOutput = Record<
 >;
 
 export interface Count {
-  /** The primary language, or null if GitHub detects none. */
+  /** The language with the most lines, or null if there are no lines. */
   language: string | null;
   lines: number;
 }
@@ -59,23 +64,7 @@ export async function headCommit(repo: string): Promise<string> {
   return commit;
 }
 
-async function primaryLanguage(repo: string): Promise<string | null> {
-  const headers: Record<string, string> = { "User-Agent": "loc-badges" };
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  }
-  const response = await fetch(`https://api.github.com/repos/${repo}`, {
-    headers,
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!response.ok) {
-    throw new Error(`GitHub API returned ${response.status} for ${repo}`);
-  }
-  const { language } = (await response.json()) as { language: string | null };
-  return language;
-}
-
-/** Files that .gitattributes excludes from GitHub's language statistics. */
+/** Files that .gitattributes marks as vendored or generated. */
 async function excludedFiles(dir: string): Promise<Set<string>> {
   const { stdout: files } = await run("git", ["ls-files", "-z"], { cwd: dir });
   const { stdout } = await run(
@@ -105,42 +94,45 @@ function totalLines({ code, comments, blanks, blobs }: TokeiStats): number {
     .reduce((total, lines) => total + lines, code + comments + blanks);
 }
 
-/** Lines in `language` files, including comments and blank lines. */
-export async function countLines(
-  dir: string,
-  language: string,
-): Promise<number> {
+/**
+ * The language with the most lines, including comments and blank lines, and
+ * how many it has. Skips IGNORED_LANGUAGES.
+ */
+export async function countLines(dir: string): Promise<Count> {
   const excluded = await excludedFiles(dir);
   const { stdout } = await run("tokei", ["--files", "--output", "json", "."], {
     cwd: dir,
   });
 
-  const names = (TOKEI_NAMES[language] ?? [language]).map((name) =>
-    name.toLowerCase(),
-  );
-  const reports = Object.entries(JSON.parse(stdout) as TokeiOutput)
-    .filter(([name]) => names.includes(name.toLowerCase()))
-    .flatMap(([, stats]) => stats.reports);
-  if (reports.length === 0) {
-    throw new Error(`tokei found no ${language} files`);
+  const totals = new Map<string, number>();
+  for (const [name, { reports }] of Object.entries(
+    JSON.parse(stdout) as TokeiOutput,
+  )) {
+    if (IGNORED_LANGUAGES.includes(name)) {
+      continue;
+    }
+    const language = PARENT_LANGUAGES[name] ?? name;
+    const lines = reports
+      .filter((report) => !excluded.has(path.normalize(report.name)))
+      .reduce((total, report) => total + totalLines(report.stats), 0);
+    totals.set(language, (totals.get(language) ?? 0) + lines);
   }
 
-  return reports
-    .filter((report) => !excluded.has(path.normalize(report.name)))
-    .reduce((total, report) => total + totalLines(report.stats), 0);
+  let largest: Count = { language: null, lines: 0 };
+  for (const [language, lines] of totals) {
+    if (lines > largest.lines) {
+      largest = { language, lines };
+    }
+  }
+  return largest;
 }
 
 /** Clone `repo` and measure it. */
 export async function measure(repo: string): Promise<Count> {
-  const language = await primaryLanguage(repo);
-  if (!language) {
-    return { language: null, lines: 0 };
-  }
-
   const dir = await mkdtemp(path.join(tmpdir(), "loc-badges-"));
   try {
     await run("git", ["clone", "--quiet", "--depth=1", repoUrl(repo), dir]);
-    return { language, lines: await countLines(dir, language) };
+    return await countLines(dir);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
