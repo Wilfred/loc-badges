@@ -1,13 +1,15 @@
 # Lines of Code Badges
 
+![Lines of code](https://loc.wilfred.me.uk/Wilfred/loc-badges.svg)
+
 A simple web service for badges showing LOC metrics.
 
 ```markdown
 ![Lines of code](https://loc.wilfred.me.uk/Wilfred/difftastic.svg)
 ```
 
-The badge shows the repository's primary language, as detected by GitHub, and
-its lines of code (LOC), including comments and blank lines. Files marked
+The badge shows the repository's lines of code (LOC), including comments and
+blank lines, in its primary language, as detected by GitHub. Files marked
 `linguist-vendored` or `linguist-generated` in `.gitattributes` are not counted.
 
 A repository is counted when its badge is first requested. Counts are stored in

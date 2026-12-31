@@ -61,7 +61,7 @@ jobs:
             --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/
           for _ in $(seq 10); do
             badge=$(curl --fail --silent --show-error http://localhost:3000/Wilfred/helpful.svg)
-            if grep --quiet 'Emacs Lisp: .* LOC' <<< "$badge"; then
+            if grep --quiet 'LOC: Emacs Lisp' <<< "$badge"; then
               exit 0
             fi
             sleep 2

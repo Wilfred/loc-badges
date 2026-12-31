@@ -1,18 +1,19 @@
 import { makeBadge } from "badge-maker";
 
+/** Format a line count with its unit, e.g. "19 KLOC". */
 export function formatCount(count: number): string {
   return new Intl.NumberFormat("en", {
     notation: "compact",
-    maximumSignificantDigits: 3,
+    maximumFractionDigits: 0,
   })
     .format(count)
-    .replace("K", "k");
+    .replace(/[A-Z]?$/, " $&LOC");
 }
 
 export function countBadge(language: string, lines: number): string {
   return makeBadge({
-    label: language,
-    message: `${formatCount(lines)} LOC`,
+    label: formatCount(lines),
+    message: language,
     color: "blue",
   });
 }
