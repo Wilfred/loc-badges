@@ -3,8 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import express from "express";
 
 import { countBadge, statusBadge } from "./badge.ts";
-import { detailsPage, statusPage } from "./details.ts";
-import { homePage } from "./home.ts";
+import { detailsPage, statusPage } from "./details.tsx";
+import { homePage } from "./home.tsx";
 import { Store } from "./store.ts";
 
 const PORT = Number(process.env.PORT ?? 3000);

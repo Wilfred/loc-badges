@@ -4,6 +4,8 @@
     "lib": ["ES2023"],
     "types": ["node"],
     "module": "NodeNext",
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
     "strict": true,
     "allowUnreachableCode": false,
     "allowUnusedLabels": false,

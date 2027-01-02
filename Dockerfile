@@ -11,10 +11,12 @@ ENV NODE_ENV=production DATABASE=/app/data/loc-badges.db
 COPY package.json package-lock.json ./
 # better-sqlite3 includes a prebuilt binary, but npm tries to compile it anyway.
 RUN npm ci --omit=dev --ignore-scripts
+# tsx reads the JSX settings from tsconfig.json.
+COPY tsconfig.json ./
 COPY src ./src
 RUN mkdir data && chown node:node data
 USER node
 VOLUME /app/data
 EXPOSE 3000
 ENTRYPOINT ["tini", "--"]
-CMD ["node", "src/server.ts"]
+CMD ["node", "--import", "tsx", "src/server.ts"]

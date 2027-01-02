@@ -14,8 +14,8 @@ import {
   mainLanguage,
   type Measurement,
 } from "../src/count.ts";
-import { detailsPage } from "../src/details.ts";
-import { homePage } from "../src/home.ts";
+import { detailsPage } from "../src/details.tsx";
+import { homePage } from "../src/home.tsx";
 import { Store } from "../src/store.ts";
 
 /** A measurement with `code` lines of Rust. */
@@ -198,7 +198,7 @@ test("shows every language and the commit on the details page", () => {
   );
   assert.match(page, /https:\/\/github.com\/a\/b\/commit\/commit1/);
   assert.match(page, /2 Jan 2026, 15:04 UTC/);
-  assert.match(page, /Add &lt;script&gt; &amp; more/);
+  assert.match(page, /Add &lt;script> &amp; more/);
   assert.match(page, /<a href="\/">/);
 });
 
