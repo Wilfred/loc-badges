@@ -17,8 +17,8 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node src/server.ts",
-    "test": "node --test",
+    "start": "node --import tsx src/server.ts",
+    "test": "node --import tsx --test",
     "typecheck": "tsc",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -28,7 +28,10 @@
     "badge-maker": "^6.0.0",
     "better-sqlite3": "^13.2.0",
     "execa": "^10.2.1",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.4",
+    "tsx": "^4.23.18"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

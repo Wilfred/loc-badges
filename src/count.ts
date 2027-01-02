@@ -27,8 +27,9 @@ const PARENT_LANGUAGES: Record<string, string> = {
   TSX: "TypeScript",
 };
 
-// Usually data or config, and often generated, such as package-lock.json.
-const IGNORED_LANGUAGES = ["JSON", "TOML"];
+// Never a repo's main language. Usually data or config, and often generated,
+// such as package-lock.json.
+const DATA_LANGUAGES = ["JSON", "TOML"];
 
 /** The parts of tokei's JSON output for a file that we use. */
 interface TokeiStats {
@@ -43,11 +44,28 @@ type TokeiOutput = Record<
   { reports: { name: string; stats: TokeiStats }[] }
 >;
 
-export interface Count {
-  /** The language with the most lines, or null if there are no lines. */
-  language: string | null;
-  lines: number;
+export interface LanguageCount {
+  language: string;
+  files: number;
+  code: number;
+  comments: number;
+  blanks: number;
 }
+
+export interface Commit {
+  hash: string;
+  /** Milliseconds since the epoch. */
+  date: number;
+  message: string;
+}
+
+export interface Measurement {
+  commit: Commit;
+  /** Sorted by total lines, largest first. */
+  languages: LanguageCount[];
+}
+
+type LineCounts = Pick<LanguageCount, "code" | "comments" | "blanks">;
 
 function repoUrl(repo: string): string {
   return `https://github.com/${repo}.git`;
@@ -84,55 +102,87 @@ async function excludedFiles(dir: string): Promise<Set<string>> {
   return excluded;
 }
 
-/**
- * All the lines in a file, including comments and blank lines. Tokei reports
- * embedded languages separately, such as Markdown in Rust doc comments.
- */
-function totalLines({ code, comments, blanks, blobs }: TokeiStats): number {
-  return Object.values(blobs)
-    .map(totalLines)
-    .reduce((total, lines) => total + lines, code + comments + blanks);
+/** All the lines, including comments and blank lines. */
+export function totalLines({ code, comments, blanks }: LineCounts): number {
+  return code + comments + blanks;
 }
 
 /**
- * The language with the most lines, including comments and blank lines, and
- * how many it has. Skips IGNORED_LANGUAGES.
+ * Add the lines in a file to `count`. Tokei reports embedded languages
+ * separately, such as Markdown in Rust doc comments.
  */
-export async function countLines(dir: string): Promise<Count> {
+function addLines(count: LineCounts, stats: TokeiStats): void {
+  count.code += stats.code;
+  count.comments += stats.comments;
+  count.blanks += stats.blanks;
+  for (const blob of Object.values(stats.blobs)) {
+    addLines(count, blob);
+  }
+}
+
+/** Count each language that has any lines, largest first. */
+export async function countLines(dir: string): Promise<LanguageCount[]> {
   const excluded = await excludedFiles(dir);
   const { stdout } = await run("tokei", ["--files", "--output", "json", "."], {
     cwd: dir,
   });
 
-  const totals = new Map<string, number>();
+  const counts = new Map<string, LanguageCount>();
   for (const [name, { reports }] of Object.entries(
     JSON.parse(stdout) as TokeiOutput,
   )) {
-    if (IGNORED_LANGUAGES.includes(name)) {
-      continue;
-    }
     const language = PARENT_LANGUAGES[name] ?? name;
-    const lines = reports
-      .filter((report) => !excluded.has(path.normalize(report.name)))
-      .reduce((total, report) => total + totalLines(report.stats), 0);
-    totals.set(language, (totals.get(language) ?? 0) + lines);
+    const count = counts.get(language) ?? {
+      language,
+      files: 0,
+      code: 0,
+      comments: 0,
+      blanks: 0,
+    };
+    counts.set(language, count);
+    for (const report of reports) {
+      if (!excluded.has(path.normalize(report.name))) {
+        count.files += 1;
+        addLines(count, report.stats);
+      }
+    }
   }
 
-  let largest: Count = { language: null, lines: 0 };
-  for (const [language, lines] of totals) {
-    if (lines > largest.lines) {
-      largest = { language, lines };
-    }
-  }
-  return largest;
+  return [...counts.values()]
+    .filter((count) => totalLines(count) > 0)
+    .sort((a, b) => totalLines(b) - totalLines(a));
+}
+
+/**
+ * The language to show on the badge: the one with the most lines, skipping
+ * DATA_LANGUAGES. `languages` must be sorted, largest first.
+ */
+export function mainLanguage(
+  languages: LanguageCount[],
+): LanguageCount | undefined {
+  return languages.find(({ language }) => !DATA_LANGUAGES.includes(language));
+}
+
+/** The commit that is checked out in `dir`. */
+export async function checkedOutCommit(dir: string): Promise<Commit> {
+  const { stdout } = await run(
+    "git",
+    ["log", "-1", "--format=%H%x00%ct%x00%B"],
+    { cwd: dir },
+  );
+  const [hash = "", seconds, message = ""] = stdout.split("\0");
+  return { hash, date: Number(seconds) * 1000, message: message.trim() };
 }
 
 /** Clone `repo` and measure it. */
-export async function measure(repo: string): Promise<Count> {
+export async function measure(repo: string): Promise<Measurement> {
   const dir = await mkdtemp(path.join(tmpdir(), "loc-badges-"));
   try {
     await run("git", ["clone", "--quiet", "--depth=1", repoUrl(repo), dir]);
-    return await countLines(dir);
+    return {
+      commit: await checkedOutCommit(dir),
+      languages: await countLines(dir),
+    };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
